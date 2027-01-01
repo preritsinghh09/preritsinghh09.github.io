@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Buddy</title>
+<meta name="theme-color" content="#d9dce1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--card:rgba(255,255,255,.52);--ink:#23262b;--mute:#50565f;--line:rgba(255,255,255,.85);--accent:#4a4f57;--half:#a2a8b1}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 system-ui,sans-serif;background:linear-gradient(160deg,#eef0f3,#c9cdd3) fixed}
+body::before,body::after{content:"";position:fixed;z-index:-1;width:300px;height:300px;border-radius:42% 58% 63% 37%/45% 40% 60% 55%;background:linear-gradient(135deg,#fff,#969da8);filter:blur(18px);animation:flow 16s ease-in-out infinite alternate;top:-60px;right:-80px}
+body::after{top:auto;right:auto;bottom:40px;left:-100px;animation-delay:-8s}
+@keyframes flow{to{transform:translate(40px,60px) rotate(120deg);border-radius:60% 40% 35% 65%/55% 62% 38% 45%}}
+main{max-width:600px;margin:auto;padding:18px 16px 110px}
+h1{margin:0 0 10px;font-size:1.6rem}h2{font-size:1.1rem;margin:20px 0 4px}
+input,textarea,select,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:10px 12px}
+input,textarea,select{width:100%;margin-bottom:8px}
+button{cursor:pointer;transition:transform .15s}button:active{transform:scale(.92)}
+button.on{background:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.item,nav,.date{background:var(--card);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 1px 2px #fff,0 8px 22px rgba(50,55,65,.13)}
+.item{border-radius:24px;padding:16px;margin-top:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.small{color:var(--mute);font-size:.85rem}
+.track{display:flex;align-items:center;gap:5px;margin-bottom:12px;padding:6px 0}
+.date{flex:1;min-width:0;border-radius:16px;text-align:center;padding:6px 0;font-size:.72rem}
+.date b{display:block;font-size:1.15rem}
+.date.now{flex:1.7;padding:14px 0;font-size:.9rem;background:var(--accent);color:#fff;border-radius:22px}.date.now b{font-size:1.9rem}
+.tick{width:58px;height:58px;border-radius:50%;font-size:1.4rem}
+.tick.half{background:var(--half)}.tick.full{background:var(--accent);color:#fff}
+.cover{display:block;width:min(260px,100%);height:340px;margin:20px auto;border-radius:8px 24px 24px 8px;border-left:16px solid #33373e;background:linear-gradient(135deg,#6b717b,#454a52);color:#fff;font:700 1.7rem Georgia,serif;box-shadow:8px 12px 28px rgba(40,45,55,.35)}
+.page{background:rgba(255,255,255,.82);border-radius:6px 22px 22px 6px;border-left:10px solid var(--accent);padding:16px;font-family:Georgia,serif;animation:open .6s;transform-origin:left}
+@keyframes open{from{transform:perspective(900px) rotateY(-70deg);opacity:0}}
+.page textarea{height:384px;margin:8px 0;border:0;border-radius:0;resize:none;padding:0 4px 0 12px;line-height:32px;background:repeating-linear-gradient(transparent 0 31px,#b9bec7 31px 32px) local}
+.bars{display:flex;gap:8px;height:150px;align-items:flex-end;text-align:center;font-size:.75rem}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end}
+.col i{display:block;background:var(--accent);border-radius:8px 8px 2px 2px;transition:height .5s}
+.meter{height:10px;background:#fff9;border-radius:8px;overflow:hidden}.meter i{display:block;height:100%;background:var(--accent)}
+.donut{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;flex:none}
+.donut span{width:82px;height:82px;border-radius:50%;background:#eef0f3;display:grid;place-items:center;font-weight:700;font-size:1.3rem}
+nav{position:fixed;bottom:12px;left:10px;right:10px;max-width:580px;margin:auto;display:flex;padding:6px;border-radius:28px}
+nav button{flex:1;border:0;background:none;padding:10px 0;font-size:.85rem}
+@media (prefers-reduced-motion:reduce){*,body::before,body::after{animation:none!important;transition:none!important}}
+.date.sel{outline:3px solid var(--accent);outline-offset:2px}
+.tick:disabled{opacity:.45;cursor:default}
+</style>
+</head>
+<body>
+<main>
+<h1>My Buddy</h1>
+<div class="track" id="track"></div>
+<div id="view"></div>
+<input type="file" id="file" accept=".json" hidden>
+</main>
+<nav id="nav"></nav>
+<script>
+const KEY='mybuddy-v1',TABS=['Home','Manage','Book','Progress','Backup'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const $=id=>document.getElementById(id);
+const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ago=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return d};
+const date=k=>new Date(k+'T12:00');
+let data={habits:[],book:{}},tab='Home',editing=null,bookOpen=false,page=day(ago(0)),sel=day(ago(0)),last=sel,locked=false;
+
+function upgrade(d){
+  d.habits=d.habits||[];d.book=d.book||{};
+  d.habits.forEach(h=>{h.done=h.done||[];h.full=h.full||[]});
+  (d.learnings||[]).slice().reverse().forEach(l=>{
+    const k=day(new Date(l.at)),t='• '+l.title+(l.body?': '+l.body.replace(/\n/g,' '):'');
+    d.book[k]=d.book[k]?d.book[k]+'\n'+t:t;
+  });
+  delete d.learnings;
+  return d;
+}
+try{const s=localStorage.getItem(KEY);if(s)data=upgrade(JSON.parse(s))}
+catch(e){locked=true;alert('Saved data could not be read. Changes will not be saved now.')}
+function save(){
+  if(locked)return;
+  try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alert('Could not save on this device.')}
+}
+function el(tag,cls,...kids){
+  const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e;
+}
+function btn(cls,label,fn){const b=el('button',cls,label);b.type='button';b.onclick=fn;return b}
+function field(tag,label,value){
+  const f=el(tag);f.value=value||'';f.placeholder=label;f.setAttribute('aria-label',label);return f;
+}
+function select(label,list,value){
+  const s=el('select','',...list.map(v=>el('option','',v)));s.value=value||list[0];s.setAttribute('aria-label',label);return s;
+}
+
+const planned=(h,d)=>!h.days||h.days.includes(d.getDay());
+const start=h=>[day(new Date(h.at)),...h.done].sort()[0];
+function streaks(h){
+  let run=0,best=0;const first=start(h),today=day(ago(0));
+  for(const d=date(first);day(d)<=today;d.setDate(d.getDate()+1)){
+    const k=day(d);
+    if(h.done.includes(k))best=Math.max(best,++run);
+    else if(planned(h,d)&&k!==today)run=0;
+  }
+  return [run,best];
+}
+const goal=h=>{const min=parseInt(h.min)||1;return [min,Math.max(min,parseInt(h.max)||min)]};
+const amount=(h,k)=>{const [min,max]=goal(h);return (h.count&&h.count[k])??(h.full.includes(k)?max:h.done.includes(k)?min:0)};
+const part=(h,k)=>Math.min(1,amount(h,k)/goal(h)[1]);
+const info=h=>[h.category,h.time,h.min&&'Min: '+h.min,h.max&&'Max: '+h.max].filter(Boolean).join(', ');
+function habitText(h){
+  return el('div','grow',el('strong','',h.title),el('div','small',info(h)),el('div','small',h.body||''));
+}
+
+function home(v){
+  const k=sel,chosen=date(k),now=day(ago(0)),future=k>now;
+  const list=data.habits.filter(h=>planned(h,chosen)||amount(h,k));
+  v.append(el('h2','',k===now?'Today':chosen.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})));
+  v.append(el('div','small',list.length?list.filter(h=>h.done.includes(k)).length+' of '+list.length+' done. '+(future?'You can tick these when the day comes.':'Each tap adds one.'):'Nothing planned for this day. Add habits in Manage.'));
+  list.forEach(h=>{
+    const [min,max]=goal(h),[run,best]=streaks(h);
+    const n=amount(h,k);
+    const set=c=>{
+      h.count=h.count||{};h.count[k]=c;
+      h.done=h.done.filter(x=>x!==k);h.full=h.full.filter(x=>x!==k);
+      if(c>=min)h.done.push(k);
+      if(c>=max)h.full.push(k);
+      save();render();
+    };
+    const t=btn('tick'+(n>=max?' full':n>=min?' half':''),n>=max?'✓':n?String(n):'',()=>set(n>=max?0:n+1));
+    t.setAttribute('aria-label',h.title+': '+n+' of '+max);
+    const words=habitText(h);words.append(el('div','small','Done: '+n+' of '+max+'. Current streak: '+run+', best: '+best));
+    words.append(el('div','meter',size(el('i'),'width',part(h,k)*100+'%')));
+    const row=el('div','item row',words);
+    t.disabled=future;
+    if(n&&!future)row.append(btn('','−1',()=>set(n-1)));
+    row.append(t);v.append(row);
+  });
+}
+
+function manage(v){
+  const h=data.habits.find(x=>x.id===editing)||{};
+  const name=field('input','Habit name',h.title),why=field('textarea','Describe it: what, where and why',h.body),
+    cat=select('Category',['Health','Study','Work','Mind','Home','Other'],h.category),
+    time=select('Time of day',['Any time','Morning','Afternoon','Evening','Night'],h.time),
+    min=field('input','Minimum count per day, e.g. 1',parseInt(h.min)||''),max=field('input','Maximum count per day, e.g. 2',parseInt(h.max)||'');
+  for(const f of [min,max]){f.type='number';f.min=1;f.step=1}
+  const picked=new Set(h.days||[0,1,2,3,4,5,6]);
+  const days=el('div','row',...WD.map((w,i)=>{
+    const b=btn(picked.has(i)?'on':'',w,()=>{picked.has(i)?picked.delete(i):picked.add(i);b.classList.toggle('on')});
+    return b;
+  }));
+  const add=btn('on',editing?'Save changes':'Add habit',()=>{
+    if(!name.value.trim())return name.focus();
+    if(min.value&&max.value&&+max.value<+min.value)return alert('Maximum must be the same as or more than minimum.');
+    if(!picked.size)return alert('Pick at least one day.');
+    const x={title:name.value.trim(),body:why.value.trim(),category:cat.value,time:time.value,min:min.value.trim(),max:max.value.trim(),days:[...picked]};
+    if(h.id)Object.assign(h,x);
+    else data.habits.push({...x,id:Date.now().toString(36),at:Date.now(),done:[],full:[]});
+    editing=null;save();render();
+  });
+  const form=el('div','item',name,why,cat,time,min,max,el('div','small','Days'),days,el('p','',add));
+  if(h.id)form.lastChild.append(' ',btn('','Cancel',()=>{editing=null;render()}));
+  v.append(form,el('h2','','Your habits'));
+  data.habits.forEach(x=>v.append(el('div','item row',habitText(x),
+    btn('','Edit',()=>{editing=x.id;render();scrollTo(0,0)}),
+    btn('','Delete',()=>{
+      if(!confirm('Delete “'+x.title+'” and its history?'))return;
+      data.habits=data.habits.filter(y=>y!==x);if(editing===x.id)editing=null;save();render();
+    }))));
+}
+
+function book(v){
+  if(!bookOpen){
+    v.append(btn('cover','Building Something',()=>{bookOpen=true;page=day(ago(0));render()}),el('p','small','Tap the book to open it.'));
+    return;
+  }
+  const turn=n=>{const d=date(page);d.setDate(d.getDate()+n);page=day(d);render()};
+  const pick=field('input','Page date',page);pick.type='date';pick.onchange=()=>{if(pick.value){page=pick.value;render()}};
+  const lines=field('textarea','• Write a point, then press Enter',data.book[page]);
+  lines.onfocus=()=>{if(!lines.value)lines.value='• '};
+  lines.onkeydown=e=>{
+    if(e.key!=='Enter'||e.isComposing)return;
+    e.preventDefault();lines.setRangeText('\n• ',lines.selectionStart,lines.selectionEnd,'end');lines.oninput();
+  };
+  lines.oninput=()=>{
+    if(lines.value.replace(/[•\s]/g,''))data.book[page]=lines.value;else delete data.book[page];
+    save();
+  };
+  v.append(el('div','page',el('strong','','Building Something'),
+    el('div','small',date(page).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})),
+    lines,pick,el('div','row',btn('','Previous day',()=>turn(-1)),btn('','Next day',()=>turn(1)),btn('on','Close book',()=>{bookOpen=false;render()}))));
+}
+
+function count(n){
+  const d=ago(n),k=day(d),list=data.habits.filter(h=>amount(h,k)||(planned(h,d)&&k>=start(h)));
+  return {d,total:list.length,work:list.reduce((a,h)=>a+part(h,k),0),some:list.filter(h=>amount(h,k)&&part(h,k)<1).length,full:list.filter(h=>part(h,k)===1).length};
+}
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const size=(e,prop,val)=>{e.style[prop]=val;return e};
+function progress(v){
+  if(!data.habits.length)return v.append(el('p','small','Add a habit to see progress.'));
+  const week=[6,5,4,3,2,1,0].map(count);
+  v.append(el('h2','','Last 7 days'),el('div','item bars',...week.map(c=>
+    el('div','col',el('span','',pct(c.work,c.total)+'%'),size(el('i'),'height',pct(c.work,c.total)*.7+'%'),el('span','',WD[c.d.getDay()])))));
+  let total=0,work=0,some=0,full=0;
+  for(let i=0;i<30;i++){const c=count(i);total+=c.total;work+=c.work;some+=c.some;full+=c.full}
+  const b=pct(work,total);
+  v.append(el('h2','','Last 30 days'),el('div','item row',
+    size(el('div','donut',el('span','',b+'%')),'background',`conic-gradient(var(--accent) ${b}%,#fff 0)`),
+    el('div','grow',el('div','','Completed: '+full),el('div','','Partly done: '+some),el('div','','Not started: '+(total-full-some)))));
+  v.append(el('h2','','Each habit, last 30 days'));
+  data.habits.forEach(h=>{
+    let t=0,n=0,w=0;
+    for(let i=0;i<30;i++){
+      const d=ago(i),k=day(d),hit=amount(h,k);
+      if(hit||(planned(h,d)&&k>=start(h))){t++;w+=part(h,k);if(part(h,k)===1)n++}
+    }
+    v.append(el('div','item',el('div','',h.title+': '+n+' of '+t+' days completed, '+pct(w,t)+'% of work'),el('div','meter',size(el('i'),'width',pct(w,t)+'%'))));
+  });
+}
+
+function backup(v){
+  v.append(el('div','item',el('p','','Your data stays on this device. Save a backup often.'),el('div','row',
+    btn('on','Save backup',()=>{
+      const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+      a.download='my-buddy-backup-'+day(new Date())+'.json';a.click();
+    }),
+    btn('','Restore backup',()=>$('file').click()))));
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!Array.isArray(d.habits))throw 0;
+    const next=upgrade(d);
+    if(confirm('Replace everything on this device with this backup?')){data=next;locked=false;editing=null;save();render()}
+  }catch(err){alert('That file is not a My Buddy backup.')}
+  e.target.value='';
+};
+
+function strip(){
+  $('track').replaceChildren(...[3,2,1,0,-1,-2,-3].map(n=>{
+    const d=ago(n);
+    const k=day(d),b=btn('date'+(n?'':' now')+(k===sel?' sel':''),'',()=>{sel=k;tab='Home';editing=null;bookOpen=false;render()});
+    b.append(WD[d.getDay()],el('b','',String(d.getDate())),d.toLocaleDateString(undefined,{month:'short'}));
+    b.setAttribute('aria-pressed',k===sel);
+    return b;
+  }));
+}
+function render(){
+  strip();
+  $('view').replaceChildren();
+  ({Home:home,Manage:manage,Book:book,Progress:progress,Backup:backup})[tab]($('view'));
+  $('nav').replaceChildren(...TABS.map(t=>btn(t===tab?'on':'',t,()=>{tab=t;sel=day(ago(0));editing=null;bookOpen=false;render();scrollTo(0,0)})));
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){const now=day(ago(0));if(sel===last)sel=now;last=now;strip();if(tab!=='Manage'&&tab!=='Book')render()}});
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+</script>
+</body>
+</html>
