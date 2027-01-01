@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.preritsinghh09.twa",
+        "sha256_cert_fingerprints": ["6A:29:7A:49:5C:1F:9E:53:F0:3B:3C:54:B0:9A:36:61:78:AB:55:ED:35:D2:97:24:6C:BD:06:60:32:1D:F7:3B"]
+      }
+    }]
